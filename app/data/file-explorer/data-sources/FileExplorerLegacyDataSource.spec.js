@@ -84,6 +84,33 @@ describe('FileExplorerLegacyDataSource seam contracts', () => {
     expect(result).toEqual({ data: true, error: null, stderr: null });
   });
 
+  it('shouldBuildExactDownloadCommandsForMultipleFiles_withEscapedDestination', async () => {
+    const source = new FileExplorerLegacyDataSource();
+    const transferSpy = jest
+      .spyOn(source, '_transferFiles')
+      .mockResolvedValueOnce({ data: true, error: null, stderr: null });
+
+    await source.transferFiles({
+      destination: '/tmp/Downloads Folder',
+      fileList: ['/storage/emulated/0/DCIM/a photo.jpg', '/storage/emulated/0/DCIM/b.png'],
+      direction: 'download',
+      storageId: 5,
+      onError: jest.fn(),
+      onProgress: jest.fn(),
+      onCompleted: jest.fn(),
+    });
+
+    expect(transferSpy).toHaveBeenCalledWith({
+      cmdArgs: [
+        '-e "storage 5" "get \\"/storage/emulated/0/DCIM/a photo.jpg\\" \\"/tmp/Downloads Folder/a photo.jpg\\""',
+        '-e "storage 5" "get \\"/storage/emulated/0/DCIM/b.png\\" \\"/tmp/Downloads Folder/b.png\\""',
+      ],
+      onError: expect.any(Function),
+      onProgress: expect.any(Function),
+      onCompleted: expect.any(Function),
+    });
+  });
+
   it('shouldBuildUploadCommandsFromContractInputs_whenDirectionIsUpload', async () => {
     const source = new FileExplorerLegacyDataSource();
     const transferSpy = jest
@@ -106,6 +133,32 @@ describe('FileExplorerLegacyDataSource seam contracts', () => {
     expect(cmd).toContain('put');
     expect(cmd).toContain('a.txt');
     expect(result).toEqual({ data: true, error: null, stderr: null });
+  });
+
+  it('shouldBuildExactUploadCommandWithEscapedSourceAndDestination', async () => {
+    const source = new FileExplorerLegacyDataSource();
+    const transferSpy = jest
+      .spyOn(source, '_transferFiles')
+      .mockResolvedValueOnce({ data: true, error: null, stderr: null });
+
+    await source.transferFiles({
+      destination: '/storage/emulated/0/My Folder',
+      fileList: ['/tmp/with "quote".txt'],
+      direction: 'upload',
+      storageId: 9,
+      onError: jest.fn(),
+      onProgress: jest.fn(),
+      onCompleted: jest.fn(),
+    });
+
+    expect(transferSpy).toHaveBeenCalledWith({
+      cmdArgs: [
+        '-e "storage 9" "put \\"/tmp/with \\\\\\"quote\\\\\\".txt\\" \\"/storage/emulated/0/My Folder\\""',
+      ],
+      onError: expect.any(Function),
+      onProgress: expect.any(Function),
+      onCompleted: expect.any(Function),
+    });
   });
 
   it('shouldEscapeShellInput_whenPathsContainQuotesAndBackslashes', () => {
@@ -149,6 +202,21 @@ Storage 200: Description: SD Card
     expect(result.data[200].name).toBe('SD Card');
   });
 
+  it('shouldCurrentlyReturnEmptyStorageMap_whenStorageOutputContainsNoParseableRows', async () => {
+    const source = new FileExplorerLegacyDataSource();
+    jest.spyOn(source, '_exec').mockResolvedValueOnce({
+      data: 'selected storage 1\n\n',
+      error: null,
+      stderr: null,
+    });
+
+    await expect(source.listStorages()).resolves.toEqual({
+      data: {},
+      error: null,
+      stderr: null,
+    });
+  });
+
   it('shouldParseListFilesAndFilterHiddenEntries_whenRequested', async () => {
     const source = new FileExplorerLegacyDataSource();
     jest.spyOn(source, '_exec').mockResolvedValueOnce({
@@ -173,6 +241,44 @@ bar 456 3000 2024-01-02 03:04:05  file.txt
       expect.arrayContaining(['My Folder', 'file.txt'])
     );
     expect(result.data.map((a) => a.name)).not.toContain('.hidden');
+  });
+
+  it('shouldIgnoreMalformedAndDuplicateRows_whenParsingLegacyListFiles', async () => {
+    const source = new FileExplorerLegacyDataSource();
+    jest.spyOn(source, '_exec').mockResolvedValueOnce({
+      data: `malformed output
+foo 123 3000 2024-01-02 03:04:05  same.txt
+foo 123 3000 2024-01-02 03:04:05  same.txt
+foo 123 3001 2024-01-02 03:04:05  folder
+`,
+      error: null,
+      stderr: null,
+    });
+
+    const result = await source.listFiles({
+      filePath: '/root',
+      ignoreHidden: false,
+      storageId: 1,
+    });
+
+    expect(result.data).toEqual([
+      {
+        name: 'same.txt',
+        path: '/root/same.txt',
+        extension: '.txt',
+        size: null,
+        isFolder: false,
+        dateAdded: '03:04:05 undefined',
+      },
+      {
+        name: 'folder',
+        path: '/root/folder',
+        extension: null,
+        size: null,
+        isFolder: true,
+        dateAdded: '03:04:05 undefined',
+      },
+    ]);
   });
 
   it('shouldHandleRenameDeleteAndMkdirErrorAndSuccessPaths', async () => {
@@ -243,6 +349,24 @@ bar 456 3000 2024-01-02 03:04:05  file.txt
     await expect(
       source.filesExist({ fileList: ['/a'], storageId: 1 })
     ).resolves.toBe(false);
+  });
+
+  it('shouldShortCircuitFilesExistAfterFirstMatch_andStopFurtherChecks', async () => {
+    const source = new FileExplorerLegacyDataSource();
+    const existsSpy = jest
+      .spyOn(source, '_checkMtpFileExists')
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+
+    await expect(
+      source.filesExist({
+        fileList: ['/a', '/b', '/c'],
+        storageId: 7,
+      })
+    ).resolves.toBe(true);
+    expect(existsSpy).toHaveBeenCalledTimes(2);
+    expect(existsSpy).toHaveBeenNthCalledWith(1, '/a', 7);
+    expect(existsSpy).toHaveBeenNthCalledWith(2, '/b', 7);
   });
 
   it('shouldHandleDebugReportFetchPaths_withSuccessAndErrorContracts', async () => {
@@ -362,6 +486,48 @@ bar 456 3000 2024-01-02 03:04:05  file.txt
     );
     expect(onCompleted).toHaveBeenCalledTimes(1);
     expect(result).toEqual({ error: null, stderr: null, data: true });
+    jest.useRealTimers();
+  });
+
+  it('shouldIgnoreMalformedAndDoneTransferOutput_withoutPublishingProgress', async () => {
+    jest.useFakeTimers();
+    const childProcess = require('child_process');
+    const source = new FileExplorerLegacyDataSource();
+    const onError = jest.fn();
+    const onProgress = jest.fn();
+    const onCompleted = jest.fn();
+    const stdoutHandlers = {};
+    const cmdHandlers = {};
+
+    jest.spyOn(childProcess, 'spawn').mockReturnValueOnce({
+      stdout: {
+        on: jest.fn((event, cb) => {
+          stdoutHandlers[event] = cb;
+        }),
+      },
+      stderr: {
+        on: jest.fn(),
+      },
+      on: jest.fn((event, cb) => {
+        cmdHandlers[event] = cb;
+      }),
+    });
+
+    await source._transferFiles({
+      cmdArgs: ['-e "storage 1" "get \\"/a\\" \\"/tmp/a\\""'],
+      onError,
+      onProgress,
+      onCompleted,
+    });
+
+    stdoutHandlers.data(':progress missing-size-data');
+    stdoutHandlers.data(':done /storage/a.txt 10 10');
+    jest.advanceTimersByTime(1000);
+    cmdHandlers.exit();
+
+    expect(onProgress).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+    expect(onCompleted).toHaveBeenCalledTimes(1);
     jest.useRealTimers();
   });
 

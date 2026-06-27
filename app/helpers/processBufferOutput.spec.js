@@ -9,6 +9,7 @@ import {
   processMtpBuffer,
 } from './processBufferOutput';
 import { isGoogleAndroidFileTransferActive } from '../utils/isGoogleAndroidFileTransferActive';
+import { log } from '../utils/log';
 
 jest.mock('../utils/log', () => ({
   log: {
@@ -34,6 +35,47 @@ describe('processBufferOutput', () => {
         mtpMode: MTP_MODE.legacy,
       })
     ).toBe(true);
+  });
+
+  it('shouldOnlyDetectExactKalamNoMtpError_andRejectNearMissValues', () => {
+    expect(
+      isNoMtpError({
+        error: null,
+        stderr: MTP_ERROR.ErrorMtpDetectFailed,
+        mtpMode: MTP_MODE.kalam,
+      })
+    ).toBe(true);
+    expect(
+      isNoMtpError({
+        error: null,
+        stderr: `${MTP_ERROR.ErrorMtpDetectFailed}-suffix`,
+        mtpMode: MTP_MODE.kalam,
+      })
+    ).toBe(false);
+  });
+
+  it('shouldDetectLegacyNoMtpFromEitherErrorOrStderr_caseInsensitively', () => {
+    expect(
+      isNoMtpError({
+        error: null,
+        stderr: 'NO MTP available',
+        mtpMode: MTP_MODE.legacy,
+      })
+    ).toBe(true);
+    expect(
+      isNoMtpError({
+        error: 'no mtp device',
+        stderr: null,
+        mtpMode: MTP_MODE.legacy,
+      })
+    ).toBe(true);
+    expect(
+      isNoMtpError({
+        error: 'device missing',
+        stderr: 'transport failed',
+        mtpMode: MTP_MODE.legacy,
+      })
+    ).toBe(false);
   });
 
   it('shouldReturnQuitGoogleAftMessage_whenKalamDetectFailsAndAftIsRunning', async () => {
@@ -125,6 +167,32 @@ describe('processBufferOutput', () => {
     expect(result.mtpStatus).toBe(false);
   });
 
+  it('shouldLogKalamErrorsExceptNoMtp_andSetReportingFlags', async () => {
+    await processMtpBuffer({
+      error: 'any',
+      stderr: MTP_ERROR.ErrorStorageInfo,
+      mtpMode: MTP_MODE.kalam,
+    });
+
+    expect(log.doLog).toHaveBeenCalledWith(
+      expect.stringContaining('MTP buffer o/p logging'),
+      'processKalamMtpBuffer',
+      null,
+      true,
+      true
+    );
+  });
+
+  it('shouldSkipKalamErrorLogging_whenErrorIsNoMtp', async () => {
+    await processMtpBuffer({
+      error: null,
+      stderr: MTP_ERROR.ErrorMtpDetectFailed,
+      mtpMode: MTP_MODE.kalam,
+    });
+
+    expect(log.doLog).not.toHaveBeenCalled();
+  });
+
   it('shouldMapLegacyNoMtpToGoogleAftInstruction_whenAftIsRunning', async () => {
     isGoogleAndroidFileTransferActive.mockResolvedValue(true);
 
@@ -137,6 +205,17 @@ describe('processBufferOutput', () => {
     expect(result.error).toContain("Quit 'Android File Transfer'");
     expect(result.mtpStatus).toBe(false);
     expect(result.reportError).toBe(false);
+  });
+
+  it('shouldSkipLegacyErrorLogging_whenLegacyNoMtpIsDetected', async () => {
+    isGoogleAndroidFileTransferActive.mockResolvedValue(false);
+
+    await _processLegacyMtpBuffer({
+      error: 'no mtp',
+      stderr: null,
+    });
+
+    expect(log.doLog).not.toHaveBeenCalled();
   });
 
   it('shouldMapLegacyInvalidObjectHandleToUnresponsiveMessage', async () => {

@@ -176,6 +176,55 @@ describe('FileExplorerController seam contracts', () => {
     );
   });
 
+  it('shouldEmitMtpSuccessWithoutDataField_whenAttachDataIsFalse', async () => {
+    getMtpModeSetting.mockReturnValueOnce('kalam');
+    processMtpBuffer.mockResolvedValueOnce({
+      mtpStatus: true,
+      error: null,
+    });
+
+    await fileExplorerController._sentEvent({
+      result: {
+        data: [{ name: 'hidden' }],
+        error: null,
+        stderr: null,
+      },
+      deviceType: 'mtp',
+      eventKey: 'LIST_FILES',
+      attachData: false,
+    });
+
+    expect(analyticsService.sendEvent).toHaveBeenCalledWith('MTP_LIST_FILES_SUCCESS', {
+      time: 1700000000,
+      'MTP Status': true,
+      'MTP Mode': 'kalam',
+    });
+  });
+
+  it('shouldEmitUndefinedEventKeyForMissingMtpEventMapping_whenUsingUnknownEventKey', async () => {
+    getMtpModeSetting.mockReturnValueOnce('kalam');
+    processMtpBuffer.mockResolvedValueOnce({
+      mtpStatus: true,
+      error: null,
+    });
+
+    await fileExplorerController._sentEvent({
+      result: {
+        data: null,
+        error: null,
+        stderr: null,
+      },
+      deviceType: 'mtp',
+      eventKey: 'NOT_MAPPED',
+    });
+
+    expect(analyticsService.sendEvent).toHaveBeenCalledWith('undefined', {
+      time: 1700000000,
+      'MTP Status': true,
+      'MTP Mode': 'kalam',
+    });
+  });
+
   it('shouldCallRepositoryAndPublishContractEvent_whenInitializing', async () => {
     const result = { data: true, error: null, stderr: null };
     const sentEventSpy = jest
