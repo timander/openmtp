@@ -1,0 +1,152 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://openmtp.local/contracts/settings.schema.json",
+  "title": "OpenMTP Persisted Settings Contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "freshInstall",
+    "onboarding",
+    "enableAutoUpdateCheck",
+    "enableBackgroundAutoUpdate",
+    "enablePrereleaseUpdates",
+    "enableAnalytics",
+    "enableStatusBar",
+    "enableUsbHotplug",
+    "hideHiddenFiles",
+    "fileExplorerListingType",
+    "appThemeMode",
+    "showLocalPane",
+    "showLocalPaneOnLeftSide",
+    "showDirectoriesFirst",
+    "mtpMode",
+    "wasForcedToToggleMtpModeForMinOsRequirement",
+    "filesPreprocessingBeforeTransfer"
+  ],
+  "properties": {
+    "freshInstall": {
+      "type": "integer",
+      "enum": [
+        -1,
+        0,
+        1
+      ]
+    },
+    "onboarding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lastFiredVersion"
+      ],
+      "properties": {
+        "lastFiredVersion": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "enableAutoUpdateCheck": {
+      "type": "boolean"
+    },
+    "enableBackgroundAutoUpdate": {
+      "type": "boolean"
+    },
+    "enablePrereleaseUpdates": {
+      "type": "boolean"
+    },
+    "enableAnalytics": {
+      "type": "boolean"
+    },
+    "enableStatusBar": {
+      "type": "boolean"
+    },
+    "enableUsbHotplug": {
+      "type": "boolean"
+    },
+    "hideHiddenFiles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "local",
+        "mtp"
+      ],
+      "properties": {
+        "local": {
+          "type": "boolean"
+        },
+        "mtp": {
+          "type": "boolean"
+        }
+      }
+    },
+    "fileExplorerListingType": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "local",
+        "mtp"
+      ],
+      "properties": {
+        "local": {
+          "type": "string",
+          "enum": [
+            "grid",
+            "list"
+          ]
+        },
+        "mtp": {
+          "type": "string",
+          "enum": [
+            "grid",
+            "list"
+          ]
+        }
+      }
+    },
+    "appThemeMode": {
+      "type": "string",
+      "enum": [
+        "light",
+        "dark",
+        "auto"
+      ]
+    },
+    "showLocalPane": {
+      "type": "boolean"
+    },
+    "showLocalPaneOnLeftSide": {
+      "type": "boolean"
+    },
+    "showDirectoriesFirst": {
+      "type": "boolean"
+    },
+    "mtpMode": {
+      "type": "string",
+      "enum": [
+        "legacy",
+        "kalam"
+      ]
+    },
+    "wasForcedToToggleMtpModeForMinOsRequirement": {
+      "type": "boolean"
+    },
+    "filesPreprocessingBeforeTransfer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "upload",
+        "download"
+      ],
+      "properties": {
+        "upload": {
+          "type": "boolean"
+        },
+        "download": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

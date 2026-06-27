@@ -1,0 +1,42 @@
+name: Quality
+
+on:
+  pull_request:
+    branches: [master, development]
+  push:
+    branches: [master]
+
+jobs:
+  verify:
+    runs-on: macOS-13
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '16.x'
+          cache: 'yarn'
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: corepack yarn install --frozen-lockfile
+
+      - name: Static analysis
+        run: corepack yarn analyze:static:ci
+
+      - name: Unit tests with coverage
+        run: corepack yarn test:ci
+
+      - name: Build verification
+        run: corepack yarn build-no-verify
+
+      - name: Upload coverage artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/

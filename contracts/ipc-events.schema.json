@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://openmtp.local/contracts/ipc-events.schema.json",
+  "title": "OpenMTP IPC Event Contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "OPEN_FAQS_WINDOW",
+    "OPEN_HELP_PHONE_NOT_CONNECTING_WINDOW",
+    "OPEN_HELP_PRIVACY_POLICY_WINDOW",
+    "OPEN_KEYBOARD_SHORTCUTS_WINDOW",
+    "REPORT_BUGS_DISPOSE_MTP",
+    "REPORT_BUGS_DISPOSE_MTP_REPLY",
+    "REPORT_BUGS_DISPOSE_MTP_REPLY_FROM_MAIN",
+    "USB_HOTPLUG"
+  ],
+  "properties": {
+    "OPEN_FAQS_WINDOW": {
+      "const": "ipc.window.faqs"
+    },
+    "OPEN_HELP_PHONE_NOT_CONNECTING_WINDOW": {
+      "const": "ipc.window.helpPhoneNotConnecting"
+    },
+    "OPEN_HELP_PRIVACY_POLICY_WINDOW": {
+      "const": "ipc.window.privacyPolicy"
+    },
+    "OPEN_KEYBOARD_SHORTCUTS_WINDOW": {
+      "const": "ipc.window.keyboardShortcuts"
+    },
+    "REPORT_BUGS_DISPOSE_MTP": {
+      "const": "ipc.reportBugsDisposeMtp"
+    },
+    "REPORT_BUGS_DISPOSE_MTP_REPLY": {
+      "const": "ipc.reportBugsDisposeMtpReply"
+    },
+    "REPORT_BUGS_DISPOSE_MTP_REPLY_FROM_MAIN": {
+      "const": "ipc.reportBugsDisposeMtpReply.fromMain"
+    },
+    "USB_HOTPLUG": {
+      "const": "ipc.usbHotplug"
+    }
+  }
+}
