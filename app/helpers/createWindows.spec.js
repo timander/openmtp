@@ -160,6 +160,16 @@ describe('createWindows contract characterization', () => {
     expect(recreated).not.toBe(windowObj);
   });
 
+  it('shouldMinimizeNonBootableWindow_whenStartMinimizedIsEnabled', () => {
+    process.env.START_MINIMIZED = '1';
+    const windows = loadModule();
+    const windowObj = windows.nonBootableDeviceWindow();
+
+    windowObj._handlers['did-finish-load']();
+    expect(windowObj.minimize).toHaveBeenCalledTimes(1);
+    expect(windowObj.show).not.toHaveBeenCalled();
+  });
+
   it('shouldCreateMainProcessUtilityWindows_andReuseFocusedInstances', () => {
     const windows = loadModule();
     const report = windows.reportBugsWindow(false, true);
@@ -230,5 +240,75 @@ describe('createWindows contract characterization', () => {
     expect(first.focus).toHaveBeenCalledTimes(1);
     expect(first.show).toHaveBeenCalledTimes(1);
     expect(windows.loadExistingWindow([], 'missing')).toBeNull();
+  });
+
+  it('shouldReturnExistingMainProcessWindows_whenAlreadyOpen', () => {
+    const windows = loadModule();
+    const report = createMockWindow('Report Bugs - OpenMTP');
+    const privacy = createMockWindow('Privacy Policy - OpenMTP');
+    const faqs = createMockWindow('FAQs - OpenMTP');
+    const help = createMockWindow('Help Phone Not Connecting - OpenMTP');
+    const features = createMockWindow('App Features - OpenMTP');
+    const keyboard = createMockWindow('Keyboard Shortcuts - OpenMTP');
+    mockBrowserWindow.getAllWindows
+      .mockReturnValueOnce([report])
+      .mockReturnValueOnce([privacy])
+      .mockReturnValueOnce([features])
+      .mockReturnValueOnce([keyboard])
+      .mockReturnValueOnce([faqs])
+      .mockReturnValueOnce([help]);
+
+    expect(windows.reportBugsWindow()).toBe(report);
+    expect(windows.privacyPolicyWindow()).toBe(privacy);
+    expect(windows.appFeaturesWindow()).toBe(features);
+    expect(windows.keyboardShortcutsWindow()).toBe(keyboard);
+    expect(windows.faqsWindow()).toBe(faqs);
+    expect(windows.helpPhoneNotConnectingWindow()).toBe(help);
+  });
+
+  it('shouldNotFocusUtilityWindows_whenFocusIsFalse', () => {
+    const windows = loadModule();
+    const report = windows.reportBugsWindow(false, false);
+    const privacy = windows.privacyPolicyWindow(false, false);
+    const faqs = windows.faqsWindow(false, false);
+    const helpPhone = windows.helpPhoneNotConnectingWindow(false, false);
+    const appFeatures = windows.appFeaturesWindow(false, false);
+    const keyboard = windows.keyboardShortcutsWindow(false, false);
+
+    report._handlers['did-finish-load']();
+    privacy._handlers['did-finish-load']();
+    faqs._handlers['did-finish-load']();
+    helpPhone._handlers['did-finish-load']();
+    appFeatures._handlers['did-finish-load']();
+    keyboard._handlers['did-finish-load']();
+
+    expect(report.show).not.toHaveBeenCalled();
+    expect(privacy.show).not.toHaveBeenCalled();
+    expect(faqs.show).not.toHaveBeenCalled();
+    expect(helpPhone.show).not.toHaveBeenCalled();
+    expect(appFeatures.show).not.toHaveBeenCalled();
+    expect(keyboard.show).not.toHaveBeenCalled();
+  });
+
+  it('shouldHandleWindowErrorAndCloseCallbacks_forUtilityWindows', () => {
+    const windows = loadModule();
+    const report = windows.reportBugsWindow(false, true);
+    const appUpdate = windows.appUpdateAvailableWindow();
+    const faqs = windows.faqsWindow(false, true);
+
+    report.onerror(new Error('report'));
+    appUpdate.onerror(new Error('update'));
+    faqs.onerror(new Error('faqs'));
+    report._handlers.closed();
+    appUpdate._handlers.closed();
+    faqs._handlers.closed();
+
+    const recreatedReport = windows.reportBugsWindow(false, true);
+    const recreatedUpdate = windows.appUpdateAvailableWindow();
+    const recreatedFaqs = windows.faqsWindow(false, true);
+
+    expect(recreatedReport).not.toBe(report);
+    expect(recreatedUpdate).not.toBe(appUpdate);
+    expect(recreatedFaqs).not.toBe(faqs);
   });
 });

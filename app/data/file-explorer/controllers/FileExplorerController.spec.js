@@ -235,6 +235,166 @@ describe('FileExplorerController seam contracts', () => {
     });
   });
 
+  it('shouldCallRepositoryAndPublishEvent_forRemainingControllerWrappers', async () => {
+    const sentEventSpy = jest
+      .spyOn(fileExplorerController, '_sentEvent')
+      .mockResolvedValue(undefined);
+    mockRepository.dispose.mockResolvedValueOnce({ data: true, error: null, stderr: null });
+    mockRepository.listStorages.mockResolvedValueOnce({
+      data: { 1: { name: 'storage' } },
+      error: null,
+      stderr: null,
+    });
+    mockRepository.listFiles.mockResolvedValueOnce({
+      data: [{ name: 'a.txt' }],
+      error: null,
+      stderr: null,
+    });
+    mockRepository.renameFile.mockResolvedValueOnce({ data: true, error: null, stderr: null });
+    mockRepository.deleteFiles.mockResolvedValueOnce({ data: true, error: null, stderr: null });
+    mockRepository.makeDirectory.mockResolvedValueOnce({
+      data: true,
+      error: null,
+      stderr: null,
+    });
+    mockRepository.filesExist.mockResolvedValueOnce(true);
+    mockRepository.fetchDebugReport.mockResolvedValueOnce({
+      data: 'report',
+      error: null,
+      stderr: null,
+    });
+
+    const disposeResult = await fileExplorerController.dispose({ deviceType: 'mtp' });
+    const listStoragesResult = await fileExplorerController.listStorages({
+      deviceType: 'mtp',
+    });
+    const listFilesResult = await fileExplorerController.listFiles({
+      deviceType: 'mtp',
+      filePath: '/',
+      ignoreHidden: true,
+      storageId: 1,
+    });
+    const renameResult = await fileExplorerController.renameFile({
+      deviceType: 'mtp',
+      filePath: '/a',
+      newFilename: 'b',
+      storageId: 1,
+    });
+    const deleteResult = await fileExplorerController.deleteFiles({
+      deviceType: 'mtp',
+      fileList: ['/a'],
+      storageId: 1,
+    });
+    const mkdirResult = await fileExplorerController.makeDirectory({
+      deviceType: 'mtp',
+      filePath: '/folder',
+      storageId: 1,
+    });
+    const existsResult = await fileExplorerController.filesExist({
+      deviceType: 'mtp',
+      fileList: ['/a'],
+      storageId: 1,
+    });
+    const debugResult = await fileExplorerController.fetchDebugReport({
+      deviceType: 'mtp',
+    });
+
+    expect(mockRepository.dispose).toHaveBeenCalledWith({
+      deviceType: 'mtp',
+    });
+    expect(mockRepository.listStorages).toHaveBeenCalledWith({
+      deviceType: 'mtp',
+    });
+    expect(mockRepository.listFiles).toHaveBeenCalledWith({
+      deviceType: 'mtp',
+      filePath: '/',
+      ignoreHidden: true,
+      storageId: 1,
+    });
+    expect(mockRepository.renameFile).toHaveBeenCalledWith({
+      deviceType: 'mtp',
+      filePath: '/a',
+      newFilename: 'b',
+      storageId: 1,
+    });
+    expect(mockRepository.deleteFiles).toHaveBeenCalledWith({
+      deviceType: 'mtp',
+      fileList: ['/a'],
+      storageId: 1,
+    });
+    expect(mockRepository.makeDirectory).toHaveBeenCalledWith({
+      deviceType: 'mtp',
+      filePath: '/folder',
+      storageId: 1,
+    });
+    expect(mockRepository.filesExist).toHaveBeenCalledWith({
+      deviceType: 'mtp',
+      fileList: ['/a'],
+      storageId: 1,
+    });
+    expect(mockRepository.fetchDebugReport).toHaveBeenCalledWith({
+      deviceType: 'mtp',
+    });
+    expect(disposeResult).toEqual({ data: true, error: null, stderr: null });
+    expect(listStoragesResult).toEqual({
+      data: { 1: { name: 'storage' } },
+      error: null,
+      stderr: null,
+    });
+    expect(listFilesResult).toEqual({
+      data: [{ name: 'a.txt' }],
+      error: null,
+      stderr: null,
+    });
+    expect(renameResult).toEqual({ data: true, error: null, stderr: null });
+    expect(deleteResult).toEqual({ data: true, error: null, stderr: null });
+    expect(mkdirResult).toEqual({ data: true, error: null, stderr: null });
+    expect(existsResult).toBe(true);
+    expect(debugResult).toEqual({ data: 'report', error: null, stderr: null });
+
+    expect(sentEventSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventKey: 'DISPOSE',
+      })
+    );
+    expect(sentEventSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventKey: 'LIST_STORAGES',
+        attachData: true,
+      })
+    );
+    expect(sentEventSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventKey: 'LIST_FILES',
+      })
+    );
+    expect(sentEventSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventKey: 'RENAME_FILE',
+      })
+    );
+    expect(sentEventSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventKey: 'DELETE_FILE',
+      })
+    );
+    expect(sentEventSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventKey: 'NEW_FOLDER',
+      })
+    );
+    expect(sentEventSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventKey: 'FILES_EXIST',
+      })
+    );
+    expect(sentEventSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventKey: 'FETCH_DEBUG_REPORT',
+      })
+    );
+  });
+
   it('shouldRejectAndSkipEventEmission_whenRepositoryInitializeFails', async () => {
     const repositoryError = new Error('repository initialize failed');
     const sentEventSpy = jest

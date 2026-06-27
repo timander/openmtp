@@ -63,6 +63,36 @@ describe('processBufferOutput', () => {
     expect(result.mtpStatus).toBe(false);
   });
 
+  it('shouldMapAdditionalKalamErrorCodes_toTheirContractEnvelopes', async () => {
+    const cases = [
+      [MTP_ERROR.ErrorNoStorage, false],
+      [MTP_ERROR.ErrorStorageInfo, false],
+      [MTP_ERROR.ErrorDeviceInfo, false],
+      [MTP_ERROR.ErrorMultipleDevice, false],
+      [MTP_ERROR.ErrorDeviceSetup, false],
+      [MTP_ERROR.ErrorSendObject, true],
+      [MTP_ERROR.ErrorFileObjectRead, true],
+      [MTP_ERROR.ErrorFileTransfer, true],
+      [MTP_ERROR.ErrorInvalidPath, true],
+      [MTP_ERROR.ErrorLocalFileRead, true],
+      [MTP_ERROR.ErrorFilePermission, true],
+      [MTP_ERROR.ErrorFileNotFound, true],
+      [MTP_ERROR.ErrorListDirectory, true],
+      [MTP_ERROR.ErrorAllowStorageAccess, false],
+      [MTP_ERROR.ErrorMtpLockExists, true],
+      [MTP_ERROR.ErrorDeviceLocked, false],
+      [MTP_ERROR.ErrorGeneral, true],
+    ];
+
+    for (const [stderr, mtpStatus] of cases) {
+      // eslint-disable-next-line no-await-in-loop
+      const result = await _processKalamMtpBuffer({ stderr });
+      expect(result.mtpStatus).toBe(mtpStatus);
+      expect(typeof result.reportError).toBe('boolean');
+      expect(result.logError).toBe(true);
+    }
+  });
+
   it('shouldMapKalamNoMtpToNonAlertingError_whenAftIsNotRunning', async () => {
     isGoogleAndroidFileTransferActive.mockResolvedValue(false);
 
@@ -113,6 +143,59 @@ describe('processBufferOutput', () => {
     expect(result.reportError).toBe(true);
   });
 
+  it('shouldMapLegacyNoMtpToNoDeviceMessage_whenAftIsNotRunning', async () => {
+    isGoogleAndroidFileTransferActive.mockResolvedValue(false);
+
+    const result = await _processLegacyMtpBuffer({
+      error: 'no mtp',
+      stderr: null,
+    });
+
+    expect(result).toEqual({
+      error: 'No Phone or MTP device found.',
+      throwAlert: false,
+      logError: false,
+      mtpStatus: false,
+      reportError: false,
+    });
+  });
+
+  it('shouldMapAdditionalLegacyErrorBranches_toExpectedContracts', async () => {
+    const deviceLocked = await _processLegacyMtpBuffer({
+      error: 'your device may be locked',
+      stderr: null,
+    });
+    const invalidStorageId = await _processLegacyMtpBuffer({
+      error: 'invalid response code InvalidStorageID',
+      stderr: null,
+    });
+    const writePipe = await _processLegacyMtpBuffer({
+      error: 'WritePipe failed',
+      stderr: null,
+    });
+    const inaccessibleStorage = await _processLegacyMtpBuffer({
+      error: 'MTP storage not accessible',
+      stderr: null,
+    });
+    const invalidPath = await _processLegacyMtpBuffer({
+      error: 'Invalid path',
+      stderr: null,
+    });
+    const fallback = await _processLegacyMtpBuffer({
+      error: 'unexpected legacy failure',
+      stderr: null,
+    });
+
+    expect(deviceLocked.error).toContain('Unlock your Phone');
+    expect(deviceLocked.mtpStatus).toBe(false);
+    expect(invalidStorageId.error).toContain('not responding');
+    expect(writePipe.error).toContain('not responding');
+    expect(inaccessibleStorage.error).toContain('storage is not accessible');
+    expect(invalidPath.error).toContain('Invalid path');
+    expect(fallback.error).toContain('gone crazy');
+    expect(fallback.reportError).toBe(true);
+  });
+
   it('shouldSanitizeLegacyFileNotFoundMessages_whenMatchingFileNotFoundPath', async () => {
     const result = await _processLegacyMtpBuffer({
       error: null,
@@ -133,6 +216,51 @@ describe('processBufferOutput', () => {
     expect(result.error).toBe('The path is inaccessible.');
     expect(result.mtpStatus).toBe(true);
     expect(result.reportError).toBe(true);
+  });
+
+  it('shouldMapLegacyNoPermissionAndNoSuchFileBranches', async () => {
+    const noPerm = await _processLegacyMtpBuffer({
+      error: 'cannot open file',
+      stderr: null,
+    });
+    const noSuch = await _processLegacyMtpBuffer({
+      error: null,
+      stderr: 'No such file or directory',
+    });
+
+    expect(noPerm.error).toBe('Operation not permitted.');
+    expect(noPerm.reportError).toBe(true);
+    expect(noSuch.error).toBe('File not found! Try again.');
+    expect(noSuch.reportError).toBe(true);
+  });
+
+  it('shouldReturnLegacySuccessEnvelope_whenNoErrorOrStderrIsPresent', async () => {
+    const result = await _processLegacyMtpBuffer({
+      error: null,
+      stderr: null,
+    });
+
+    expect(result).toEqual({
+      error: null,
+      throwAlert: false,
+      logError: true,
+      mtpStatus: true,
+    });
+  });
+
+  it('shouldRouteLegacyModeThroughProcessMtpBufferContract', async () => {
+    const result = await processMtpBuffer({
+      error: null,
+      stderr: null,
+      mtpMode: MTP_MODE.legacy,
+    });
+
+    expect(result).toEqual({
+      error: null,
+      throwAlert: false,
+      logError: true,
+      mtpStatus: true,
+    });
   });
 
   it('shouldNormalizePermissionDeniedError_whenProcessingLocalBuffer', () => {
@@ -162,5 +290,23 @@ describe('processBufferOutput', () => {
     expect(commandFailed.error).toBe('Could not complete! Try again.');
     expect(fileNotFound.error).toBe('File not found! Try again.');
     expect(fallback.error).toBe('Oops.. Your device has gone crazy! Try again.');
+  });
+
+  it('shouldMapLocalSuccessAndResourceBusyBranches', () => {
+    const ok = processLocalBuffer({
+      error: null,
+      stderr: null,
+    });
+    const busy = processLocalBuffer({
+      error: 'resource busy or locked',
+      stderr: '',
+    });
+
+    expect(ok).toEqual({
+      error: null,
+      throwAlert: false,
+      logError: true,
+    });
+    expect(busy.error).toBe('Could not complete! Try again.');
   });
 });
