@@ -12,8 +12,12 @@ Scope: current, minimal seam map for safe refactoring and CLI extraction.
 
 - Calls pass a parameter object (named args style).
 - Standard response envelope across most operations:
-  - `{ data, error, stderr }`
+  - `{ data, error, stderr? }`
 - Errors are normalized by `processLocalBuffer` / `processMtpBuffer` before user-facing behavior.
+
+Executable contract refs:
+- `contracts/file-explorer-response-envelope.schema.json`
+- `contracts/contracts.spec.js`
 
 Key refs:
 - `app/data/file-explorer/controllers/FileExplorerController.js`
@@ -27,6 +31,8 @@ Key refs:
   - local filesystem
   - legacy `mtp-cli`
   - Kalam FFI
+
+The seam currently allows `stderr` to be omitted in some local paths; contract tests intentionally capture this current behavior for compatibility-safe refactors.
 
 Key refs:
 - `app/data/file-explorer/data-sources/FileExplorerLocalDataSource.js`

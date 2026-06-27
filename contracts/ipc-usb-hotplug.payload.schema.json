@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://openmtp.local/contracts/ipc-usb-hotplug.payload.schema.json",
+  "title": "OpenMTP USB hotplug IPC payload contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "device",
+    "eventName"
+  ],
+  "properties": {
+    "device": {
+      "type": "string",
+      "minLength": 2
+    },
+    "eventName": {
+      "type": "string",
+      "enum": [
+        "attach",
+        "detach"
+      ]
+    }
+  }
+}

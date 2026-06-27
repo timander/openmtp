@@ -1,6 +1,8 @@
 import Ajv from 'ajv';
 import ipcEventsSchema from './ipc-events.schema.json';
+import usbHotplugPayloadSchema from './ipc-usb-hotplug.payload.schema.json';
 import settingsSchema from './settings.schema.json';
+import fileExplorerResponseEnvelopeSchema from './file-explorer-response-envelope.schema.json';
 import { IpcEvents } from '../app/services/ipc-events/IpcEventType';
 import {
   APP_THEME_MODE_TYPE,
@@ -8,6 +10,7 @@ import {
   FILE_EXPLORER_VIEW_TYPE,
   FILE_TRANSFER_DIRECTION,
   MTP_MODE,
+  USB_HOTPLUG_EVENTS,
 } from '../app/enums';
 
 const getStaticClassMap = (ClassRef) => {
@@ -50,6 +53,56 @@ describe('contract schemas', () => {
       [FILE_TRANSFER_DIRECTION.download]: true,
     },
   };
+  const usbHotplugPayloadExample = {
+    device: JSON.stringify({
+      vendorId: 6353,
+      productId: 5678,
+      serialNumber: 'abc123',
+    }),
+    eventName: USB_HOTPLUG_EVENTS.attach,
+  };
+  const fileExplorerResponseEnvelopeExamples = [
+    // local datasource listFiles success can omit stderr
+    {
+      data: [
+        {
+          name: 'DCIM',
+          path: '/Volumes/DCIM',
+        },
+      ],
+      error: null,
+    },
+    // storage/list response with explicit stderr
+    {
+      data: {
+        1: {
+          name: 'Internal storage',
+          selected: true,
+        },
+      },
+      error: null,
+      stderr: null,
+    },
+    // boolean mutation response
+    {
+      data: true,
+      error: null,
+      stderr: null,
+    },
+    // known error shape
+    {
+      data: null,
+      error: 'Permission denied',
+    },
+    // Error-object style path
+    {
+      data: false,
+      error: {
+        message: 'EACCES',
+      },
+      stderr: null,
+    },
+  ];
 
   it('shouldMatchIpcEventsSchema_whenValidatingCurrentIpcEventConstants', () => {
     const validate = ajv.compile(ipcEventsSchema);
@@ -81,6 +134,56 @@ describe('contract schemas', () => {
       toggleSettings: false,
     };
     const ok = validate(settingsWithUnknownKey);
+
+    expect(ok).toBe(false);
+  });
+
+  it('shouldMatchUsbHotplugPayloadSchema_whenValidatingAttachAndDetachPayloads', () => {
+    const validate = ajv.compile(usbHotplugPayloadSchema);
+
+    expect(validate(usbHotplugPayloadExample)).toBe(true);
+    expect(
+      validate({
+        ...usbHotplugPayloadExample,
+        eventName: USB_HOTPLUG_EVENTS.detach,
+      })
+    ).toBe(true);
+  });
+
+  it('shouldRejectUnknownEventName_whenValidatingUsbHotplugPayloadSchema', () => {
+    const validate = ajv.compile(usbHotplugPayloadSchema);
+    const ok = validate({
+      ...usbHotplugPayloadExample,
+      eventName: 'reattach',
+    });
+
+    expect(ok).toBe(false);
+  });
+
+  it('shouldExposeUsbDeviceAsJsonString_whenCharacterizingUsbHotplugPayload', () => {
+    const device = JSON.parse(usbHotplugPayloadExample.device);
+
+    expect(typeof device).toBe('object');
+    expect(device).toHaveProperty('vendorId');
+    expect(device).toHaveProperty('productId');
+  });
+
+  it('shouldMatchFileExplorerResponseEnvelopeSchema_whenValidatingCurrentSeamShapes', () => {
+    const validate = ajv.compile(fileExplorerResponseEnvelopeSchema);
+
+    fileExplorerResponseEnvelopeExamples.forEach((example) => {
+      expect(validate(example)).toBe(true);
+    });
+  });
+
+  it('shouldRejectUnknownKeys_whenValidatingFileExplorerResponseEnvelopeSchema', () => {
+    const validate = ajv.compile(fileExplorerResponseEnvelopeSchema);
+    const ok = validate({
+      data: null,
+      error: null,
+      stderr: null,
+      unknown: true,
+    });
 
     expect(ok).toBe(false);
   });

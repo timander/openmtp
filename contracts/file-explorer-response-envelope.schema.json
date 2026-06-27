@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://openmtp.local/contracts/file-explorer-response-envelope.schema.json",
+  "title": "OpenMTP file explorer response envelope contract",
+  "description": "Characterizes the current controller/repository/data-source response seam.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "data",
+    "error"
+  ],
+  "properties": {
+    "data": {},
+    "error": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "object"
+        }
+      ]
+    },
+    "stderr": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "object"
+        }
+      ]
+    }
+  }
+}
