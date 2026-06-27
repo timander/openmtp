@@ -4,6 +4,7 @@ import {
   _processKalamMtpBuffer,
   _processLegacyMtpBuffer,
   isNoMtpError,
+  mtpErrors,
   processLocalBuffer,
   processMtpBuffer,
 } from './processBufferOutput';
@@ -64,32 +65,38 @@ describe('processBufferOutput', () => {
   });
 
   it('shouldMapAdditionalKalamErrorCodes_toTheirContractEnvelopes', async () => {
+    isGoogleAndroidFileTransferActive.mockResolvedValue(false);
+
     const cases = [
-      [MTP_ERROR.ErrorNoStorage, false],
-      [MTP_ERROR.ErrorStorageInfo, false],
-      [MTP_ERROR.ErrorDeviceInfo, false],
-      [MTP_ERROR.ErrorMultipleDevice, false],
-      [MTP_ERROR.ErrorDeviceSetup, false],
-      [MTP_ERROR.ErrorSendObject, true],
-      [MTP_ERROR.ErrorFileObjectRead, true],
-      [MTP_ERROR.ErrorFileTransfer, true],
-      [MTP_ERROR.ErrorInvalidPath, true],
-      [MTP_ERROR.ErrorLocalFileRead, true],
-      [MTP_ERROR.ErrorFilePermission, true],
-      [MTP_ERROR.ErrorFileNotFound, true],
-      [MTP_ERROR.ErrorListDirectory, true],
-      [MTP_ERROR.ErrorAllowStorageAccess, false],
-      [MTP_ERROR.ErrorMtpLockExists, true],
-      [MTP_ERROR.ErrorDeviceLocked, false],
-      [MTP_ERROR.ErrorGeneral, true],
+      [MTP_ERROR.ErrorNoStorage, true, true, false, true],
+      [MTP_ERROR.ErrorStorageInfo, true, true, false, true],
+      [MTP_ERROR.ErrorDeviceInfo, true, true, false, true],
+      [MTP_ERROR.ErrorMultipleDevice, true, true, false, false],
+      [MTP_ERROR.ErrorDeviceSetup, true, true, false, true],
+      [MTP_ERROR.ErrorSendObject, true, true, true, true],
+      [MTP_ERROR.ErrorFileObjectRead, true, true, true, true],
+      [MTP_ERROR.ErrorFileTransfer, true, true, true, true],
+      [MTP_ERROR.ErrorInvalidPath, true, true, true, true],
+      [MTP_ERROR.ErrorLocalFileRead, true, true, true, true],
+      [MTP_ERROR.ErrorFilePermission, true, true, true, true],
+      [MTP_ERROR.ErrorFileNotFound, true, true, true, false],
+      [MTP_ERROR.ErrorListDirectory, true, true, true, true],
+      [MTP_ERROR.ErrorAllowStorageAccess, true, true, false, false],
+      [MTP_ERROR.ErrorMtpLockExists, true, true, true, false],
+      [MTP_ERROR.ErrorDeviceLocked, true, true, false, false],
+      [MTP_ERROR.ErrorGeneral, true, true, true, true],
     ];
 
-    for (const [stderr, mtpStatus] of cases) {
+    for (const [stderr, throwAlert, logError, mtpStatus, reportError] of cases) {
       // eslint-disable-next-line no-await-in-loop
       const result = await _processKalamMtpBuffer({ stderr });
-      expect(result.mtpStatus).toBe(mtpStatus);
-      expect(typeof result.reportError).toBe('boolean');
-      expect(result.logError).toBe(true);
+      expect(result).toEqual({
+        error: mtpErrors[stderr],
+        throwAlert,
+        logError,
+        mtpStatus,
+        reportError,
+      });
     }
   });
 
