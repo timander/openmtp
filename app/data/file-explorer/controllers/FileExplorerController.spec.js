@@ -59,7 +59,25 @@ describe('FileExplorerController seam contracts', () => {
     jest.clearAllMocks();
   });
 
-  it('shouldEmitUndefinedEventKeyForLocalListStorages_whenSendingSuccessResult', async () => {
+  it('shouldEmitLocalSuccessEvent_whenSendingReachableLocalListFilesResult', async () => {
+    processLocalBuffer.mockResolvedValueOnce({ error: null });
+
+    await fileExplorerController._sentEvent({
+      result: {
+        data: [{ name: 'readme.txt' }],
+        error: null,
+        stderr: null,
+      },
+      deviceType: 'local',
+      eventKey: 'LIST_FILES',
+    });
+
+    expect(analyticsService.sendEvent).toHaveBeenCalledWith('LOCAL_LIST_FILES_SUCCESS', {
+      time: 1700000000,
+    });
+  });
+
+  it('shouldEmitUndefinedEventKeyForMissingLocalEventMapping_whenUsingListStorages', async () => {
     processLocalBuffer.mockResolvedValueOnce({ error: null });
 
     await fileExplorerController._sentEvent({
@@ -215,5 +233,18 @@ describe('FileExplorerController seam contracts', () => {
       deviceType: 'mtp',
       eventKey: 'TRANSFER_FILES',
     });
+  });
+
+  it('shouldRejectAndSkipEventEmission_whenRepositoryInitializeFails', async () => {
+    const repositoryError = new Error('repository initialize failed');
+    const sentEventSpy = jest
+      .spyOn(fileExplorerController, '_sentEvent')
+      .mockResolvedValue(undefined);
+    mockRepository.initialize.mockRejectedValueOnce(repositoryError);
+
+    await expect(
+      fileExplorerController.initialize({ deviceType: 'mtp' })
+    ).rejects.toThrow('repository initialize failed');
+    expect(sentEventSpy).not.toHaveBeenCalled();
   });
 });

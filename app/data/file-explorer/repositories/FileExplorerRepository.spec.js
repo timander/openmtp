@@ -282,6 +282,45 @@ describe('FileExplorerRepository seam contracts', () => {
     ).toThrow('transferFiles for deviceType=DEVICE_TYPE.local is unimplemented');
   });
 
+  it('shouldRouteTransferFilesToKalam_whenMtpModeIsUnknownFallback', () => {
+    const repository = new FileExplorerRepository();
+    const callbacks = {
+      onError: jest.fn(),
+      onPreprocess: jest.fn(),
+      onProgress: jest.fn(),
+      onCompleted: jest.fn(),
+    };
+    const transferResult = Promise.resolve({
+      data: true,
+      error: null,
+      stderr: null,
+    });
+    getMtpModeSetting.mockReturnValueOnce('mystery-mode');
+    mockKalamDataSource.transferFiles.mockReturnValueOnce(transferResult);
+
+    const result = repository.transferFiles({
+      deviceType: DEVICE_TYPE.mtp,
+      destination: '/tmp',
+      fileList: ['/tmp/a.txt'],
+      direction: 'upload',
+      storageId: 11,
+      ...callbacks,
+    });
+
+    expect(result).toBe(transferResult);
+    expect(mockKalamDataSource.transferFiles).toHaveBeenCalledWith({
+      deviceType: DEVICE_TYPE.mtp,
+      destination: '/tmp',
+      fileList: ['/tmp/a.txt'],
+      direction: 'upload',
+      storageId: 11,
+      onError: callbacks.onError,
+      onProgress: callbacks.onProgress,
+      onCompleted: callbacks.onCompleted,
+      onPreprocess: callbacks.onPreprocess,
+    });
+  });
+
   it('shouldRouteFetchDebugReportBasedOnMtpMode_andThrowForLocal', async () => {
     const repository = new FileExplorerRepository();
     const legacyResult = { data: 'legacy-debug', error: null, stderr: null };
@@ -300,5 +339,22 @@ describe('FileExplorerRepository seam contracts', () => {
     await expect(
       repository.fetchDebugReport({ deviceType: DEVICE_TYPE.local })
     ).rejects.toBe('fetchDebugReport for deviceType=DEVICE_TYPE.local is unimplemented');
+  });
+
+  it('shouldThrowBeforeDatasourceCall_whenMtpStorageIdIsInvalid', async () => {
+    getMtpModeSetting.mockReturnValue(MTP_MODE.kalam);
+    const repository = new FileExplorerRepository();
+
+    await expect(
+      repository.listFiles({
+        deviceType: DEVICE_TYPE.mtp,
+        filePath: '/',
+        ignoreHidden: true,
+        storageId: '1',
+      })
+    ).rejects.toThrow();
+
+    expect(mockKalamDataSource.listFiles).not.toHaveBeenCalled();
+    expect(mockLegacyDataSource.listFiles).not.toHaveBeenCalled();
   });
 });
