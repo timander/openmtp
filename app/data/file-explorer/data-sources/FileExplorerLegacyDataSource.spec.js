@@ -169,6 +169,15 @@ describe('FileExplorerLegacyDataSource seam contracts', () => {
     expect(escaped).toContain('\\"');
   });
 
+  it('shouldIdentifyJunkAndSelectedStorageLines_usingLineIndexRules', () => {
+    const source = new FileExplorerLegacyDataSource();
+
+    expect(source._filterOutMtpLines('selected storage 1', 0)).toBe(true);
+    expect(source._filterOutMtpLines('selected storage 1', 2)).toBe(false);
+    expect(source._filterOutMtpLines('Device::Find failed', 0)).toBe(true);
+    expect(source._filterOutMtpLines('normal payload line', 0)).toBe(false);
+  });
+
   it('shouldReturnStorageErrorEnvelope_whenStorageListCommandFails', async () => {
     const source = new FileExplorerLegacyDataSource();
     jest.spyOn(source, '_exec').mockResolvedValueOnce({
@@ -369,6 +378,25 @@ foo 123 3001 2024-01-02 03:04:05  folder
     expect(existsSpy).toHaveBeenNthCalledWith(2, '/b', 7);
   });
 
+  it('shouldEvaluateEveryInputPath_whenNoLegacyFilesExist', async () => {
+    const source = new FileExplorerLegacyDataSource();
+    const existsSpy = jest
+      .spyOn(source, '_checkMtpFileExists')
+      .mockResolvedValue(false);
+
+    await expect(
+      source.filesExist({
+        fileList: ['/a', '/b', '/c'],
+        storageId: 3,
+      })
+    ).resolves.toBe(false);
+
+    expect(existsSpy).toHaveBeenCalledTimes(3);
+    expect(existsSpy).toHaveBeenNthCalledWith(1, '/a', 3);
+    expect(existsSpy).toHaveBeenNthCalledWith(2, '/b', 3);
+    expect(existsSpy).toHaveBeenNthCalledWith(3, '/c', 3);
+  });
+
   it('shouldHandleDebugReportFetchPaths_withSuccessAndErrorContracts', async () => {
     const source = new FileExplorerLegacyDataSource();
     jest.spyOn(source, '_exec').mockResolvedValueOnce({
@@ -432,6 +460,23 @@ foo 123 3001 2024-01-02 03:04:05  folder
     });
   });
 
+  it('shouldJoinFilteredErrorChannels_whenExecContainsNonJunkErrors', async () => {
+    const source = new FileExplorerLegacyDataSource();
+    source.execPromise = jest.fn((_, cb) =>
+      cb(
+        'Device::Find failed\nerror: boom',
+        'out',
+        'iocreateplugininterfaceforservice\nstderr: bad'
+      )
+    );
+
+    await expect(source._exec('cmd')).resolves.toEqual({
+      data: 'out',
+      error: 'error: boom',
+      stderr: 'stderr: bad',
+    });
+  });
+
   it('shouldHandleTransferSpawnProgressAndErrorStreams_withCurrentContracts', async () => {
     jest.useFakeTimers();
     const childProcess = require('child_process');
@@ -486,6 +531,45 @@ foo 123 3001 2024-01-02 03:04:05  folder
     );
     expect(onCompleted).toHaveBeenCalledTimes(1);
     expect(result).toEqual({ error: null, stderr: null, data: true });
+    jest.useRealTimers();
+  });
+
+  it('shouldIgnoreJunkTransferStderrWithoutCallingOnError', async () => {
+    jest.useFakeTimers();
+    const childProcess = require('child_process');
+    const source = new FileExplorerLegacyDataSource();
+    const onError = jest.fn();
+    const onProgress = jest.fn();
+    const onCompleted = jest.fn();
+    const stderrHandlers = {};
+    const cmdHandlers = {};
+
+    jest.spyOn(childProcess, 'spawn').mockReturnValueOnce({
+      stdout: { on: jest.fn() },
+      stderr: {
+        on: jest.fn((event, cb) => {
+          stderrHandlers[event] = cb;
+        }),
+      },
+      on: jest.fn((event, cb) => {
+        cmdHandlers[event] = cb;
+      }),
+    });
+
+    await source._transferFiles({
+      cmdArgs: ['-e "storage 1" "get \\"/a\\" \\"/tmp/a\\""'],
+      onError,
+      onProgress,
+      onCompleted,
+    });
+
+    stderrHandlers.data('Device::Find failed');
+    cmdHandlers.exit();
+    jest.advanceTimersByTime(1000);
+
+    expect(onError).not.toHaveBeenCalled();
+    expect(onProgress).not.toHaveBeenCalled();
+    expect(onCompleted).toHaveBeenCalledTimes(1);
     jest.useRealTimers();
   });
 

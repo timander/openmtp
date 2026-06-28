@@ -183,6 +183,22 @@ describe('processBufferOutput', () => {
     );
   });
 
+  it('shouldLogKalamDeviceChangedWithDoNotReportFlag', async () => {
+    await processMtpBuffer({
+      error: null,
+      stderr: MTP_ERROR.ErrorDeviceChanged,
+      mtpMode: MTP_MODE.kalam,
+    });
+
+    expect(log.doLog).toHaveBeenCalledWith(
+      expect.stringContaining('MTP buffer o/p logging'),
+      'processKalamMtpBuffer',
+      null,
+      false,
+      false
+    );
+  });
+
   it('shouldSkipKalamErrorLogging_whenErrorIsNoMtp', async () => {
     await processMtpBuffer({
       error: null,
@@ -216,6 +232,18 @@ describe('processBufferOutput', () => {
     });
 
     expect(log.doLog).not.toHaveBeenCalled();
+  });
+
+  it('shouldLogLegacyErrors_whenLegacyErrorIsNotNoMtp', async () => {
+    await _processLegacyMtpBuffer({
+      error: 'WritePipe failed',
+      stderr: null,
+    });
+
+    expect(log.doLog).toHaveBeenCalledWith(
+      expect.stringContaining('MTP buffer o/p logging'),
+      'processLegacyMtpBuffer'
+    );
   });
 
   it('shouldMapLegacyInvalidObjectHandleToUnresponsiveMessage', async () => {
